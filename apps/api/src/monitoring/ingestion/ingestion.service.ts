@@ -56,7 +56,7 @@ export class IngestionService {
       return 'duplicate';
     }
     this.live.publish({ type: 'vitals', data: toMeasurementView(row) });
-    this.detectRestart(row.deviceId, row.sequence, row.measuredAt);
+    await this.detectRestart(row.deviceId, row.sequence, row.measuredAt);
     return 'stored';
   }
 
@@ -86,13 +86,17 @@ export class IngestionService {
   }
 
   /** The simulator restarts its sequence at 1: a lower sequence at a later time means a restart. */
-  private detectRestart(deviceId: string, sequence: number, measuredAt: Date): void {
+  private async detectRestart(deviceId: string, sequence: number, measuredAt: Date): Promise<void> {
     const previous = this.lastSeen.get(deviceId);
     const at = measuredAt.getTime();
     if (previous && at < previous.at) return; // late redelivery: not newer than what we know
     this.lastSeen.set(deviceId, { sequence, at });
     if (previous && sequence < previous.sequence) {
       this.logger.warn(`${deviceId} restarted (sequence ${previous.sequence} -> ${sequence})`);
+      // The restarted monitor forgot its alarms and will never clear them: close those raised
+      // before the restart. It raises them again if the condition still holds.
+      const closed = await this.alarms.closeOnRestart(deviceId, new Date(previous.at), measuredAt);
+      for (const alarm of closed) this.live.publish({ type: 'alarm', data: toAlarmView(alarm) });
       this.live.publish({ type: 'restart', data: { deviceId, at: measuredAt.toISOString() } });
     }
   }

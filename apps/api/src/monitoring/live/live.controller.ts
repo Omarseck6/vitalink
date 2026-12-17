@@ -3,7 +3,7 @@ import { defer, interval, map, merge, of, type Observable } from 'rxjs';
 import { MqttService } from '../mqtt/mqtt.service.js';
 import { LiveEventsService } from './live-events.js';
 
-const HEARTBEAT_MS = 15_000;
+const HEARTBEAT_MS = 2_000;
 
 /**
  * Real-time stream for the console, as Server-Sent Events: one-way push is all the

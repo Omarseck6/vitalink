@@ -9,26 +9,26 @@ $color-primary-soft: #e7f0fc;
 $color-navy: #0e1f3a; // header, titles
 
 // Surfaces and text
-$color-bg: #f4f7fb;
+$color-bg: #f3f6fa;
 $color-surface: #ffffff;
 $color-border: #dce3ec;
 $color-text: #0e1f3a;
-$color-text-muted: #5a6b82;
+$color-text-muted: #52637a;
 
 // Monitor and alarm states (never rely on color alone: add an icon and a label)
-$color-stable: #1e8e5a;
+$color-stable: #1e7f52;
 $color-stable-soft: #e6f4ed;
-$color-alarm: #d0302f; // critical alarm
-$color-alarm-soft: #fbe9e9;
-$color-technical: #d98d00; // technical alarm (probe disconnected)
-$color-technical-soft: #fdf3e0;
-$color-stopped: #8a96a8; // monitor stopped
+$color-alarm: #c62828; // critical alarm (contrast >= 4.5:1 on white)
+$color-alarm-soft: #fdecec;
+$color-technical: #b45309; // technical alarm (probe disconnected)
+$color-technical-soft: #fef3e2;
+$color-stopped: #6b7789; // monitor stopped
 $color-stopped-soft: #eef1f5;
 
 // Charts
 $color-chart-spo2: #0a8bb3;
 $color-chart-temperature: #5b5bd6;
-$color-chart-threshold: #d0302f;
+$color-chart-threshold: #c62828;
 $color-chart-grid: #e8edf3;
 
 // Typography

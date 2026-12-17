@@ -1,8 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AlertMessage } from '@starter/contracts';
 import { DATABASE, type Database } from '../../database/database.js';
 import { alarmEvents, alarms, type AlarmRow } from '../../database/schema.js';
+
+/** Set as cleared message when an alarm is closed because its monitor restarted. */
+export const RESTART_CLEARED_MESSAGE = 'Closed: the monitor restarted';
 
 export type AlarmStatusFilter = 'active' | 'cleared' | 'all';
 
@@ -106,6 +109,22 @@ export class AlarmsRepository {
       nextCursor:
         rows.length > query.limit && last ? { sortAt: new Date(last.sortAt), alertId: last.alarm.alertId } : null,
     };
+  }
+
+  /** Closes the active alarms of a monitor raised before it restarted (lastBefore = last message before). */
+  async closeOnRestart(deviceId: string, lastBefore: Date, restartedAt: Date): Promise<AlarmRow[]> {
+    return this.db
+      .update(alarms)
+      .set({ clearedAt: restartedAt, clearedMessage: RESTART_CLEARED_MESSAGE, updatedAt: new Date() })
+      .where(
+        and(
+          eq(alarms.deviceId, deviceId),
+          isNull(alarms.clearedAt),
+          isNotNull(alarms.raisedAt),
+          lte(alarms.raisedAt, lastBefore),
+        ),
+      )
+      .returning();
   }
 
   async acknowledge(alertId: string, ack: Acknowledgement): Promise<AcknowledgeResult> {

@@ -17,7 +17,7 @@ simulator ──QoS 1──▶ broker ──QoS 1, persistent session──▶ M
 | PostgreSQL down or slow | The message being stored is retried with exponential back-off (250 ms → 5 s max). | Its PUBACK is withheld; mqtt.js handles one incoming message at a time, so the next ones wait in the broker (back-pressure), not in API memory. |
 | Broker connection lost | mqtt.js reconnects every 2 s and the session resumes. | Unacknowledged messages are redelivered by the broker. |
 | Duplicate message | `INSERT … ON CONFLICT DO NOTHING` on `(device_id, measured_at, sequence)` for vitals and `(alert_id, state)` for alarms. | The second copy is ignored and not pushed to the console again. |
-| Simulator restart (sequence back to 1) | The timestamp is part of the unique key, so reused sequence numbers are stored. A restart is detected (sequence lower, time later) and the console configuration is sent to the monitor again. | — |
+| Simulator restart (sequence back to 1) | The timestamp is part of the unique key, so reused sequence numbers are stored. A restart is detected (sequence lower, time later): the console configuration is sent to the monitor again, and the alarms it raised before restarting are closed (the restarted monitor forgot them and would never clear them; it raises them again if the condition persists). | — |
 | Malformed message | Stored in `rejected_messages` with the reason, then acknowledged. | Retrying could never succeed; the payload is kept for investigation. |
 
 Ordering of `raised` / `cleared` alarm messages does not matter: the alarm row is upserted from whichever arrives, inside the same transaction as the raw event.

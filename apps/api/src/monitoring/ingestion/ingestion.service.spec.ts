@@ -65,6 +65,17 @@ describe('IngestionService (real SQL on PGlite)', () => {
       ]);
     });
 
+    it('closes the alarms the monitor forgot when it restarted', async () => {
+      await service.handle('monitors/MON-002/vitals', payload(vitals({ deviceId: 'MON-002', patientId: 'PAT-0002', sequence: 500, timestamp: at(0) })));
+      await service.handle('monitors/MON-002/alerts', payload(alert({ alertId: 'old', timestamp: at(0) })));
+      await service.handle('monitors/MON-002/vitals', payload(vitals({ deviceId: 'MON-002', patientId: 'PAT-0002', sequence: 1, timestamp: at(60) })));
+      await service.handle('monitors/MON-002/alerts', payload(alert({ alertId: 'new', timestamp: at(60.2) })));
+
+      const rows = await db.select().from(alarms);
+      expect(rows.find((a) => a.alertId === 'old')?.clearedAt?.toISOString()).toBe(at(60));
+      expect(rows.find((a) => a.alertId === 'new')?.clearedAt).toBeNull();
+    });
+
     it('notices a restart that happened while the API was down, from the stored data', async () => {
       await service.handle('monitors/MON-001/vitals', payload(vitals({ sequence: 500, timestamp: at(0) })));
       const restartedApi = new IngestionService(

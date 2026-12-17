@@ -1,15 +1,71 @@
-<section class="status" [attr.data-state]="apiState()">
-  @switch (apiState()) {
-    @case ('loading') { <span>Connexion au serveur…</span> }
-    @case ('online') { <span>Serveur connecté</span> }
-    @case ('degraded') { <span>Service dégradé</span> }
-    @case ('offline') {
-      <span>Un incident est survenu, réessayez plus tard ou contactez le support.</span>
-    }
-  }
-</section>
+<div class="layout">
+  <section class="main" aria-labelledby="page-title">
+    <div class="page-head">
+      <div>
+        <h1 id="page-title">Vue d'ensemble</h1>
+        <p class="muted subtitle">
+          @if (store.loadState() === 'ready') {
+            {{ store.monitors().length }} moniteurs · les patients en alarme apparaissent en premier
+          } @else {
+            Surveillance en temps réel des moniteurs
+          }
+        </p>
+      </div>
+      @if (store.loadState() === 'ready') {
+        <div class="filters" role="group" aria-label="Filtrer les moniteurs">
+          @for (f of filters(); track f.id) {
+            <button type="button" class="chip" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">
+              @if (f.id !== 'all') {
+                <span class="swatch" [attr.data-filter]="f.id" aria-hidden="true"></span>
+              }
+              {{ f.label }} <span class="num">{{ f.count }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
 
-<section class="monitors">
-  <h2>Moniteurs</h2>
-  <p class="empty">Aucun moniteur connecté pour le moment.</p>
-</section>
+    @switch (store.loadState()) {
+      @case ('loading') {
+        <div class="grid" aria-busy="true" aria-label="Chargement des moniteurs">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="card skeleton" aria-hidden="true">
+              <div class="sk sk-band"></div>
+              <div class="sk sk-line"></div>
+              <div class="sk-tiles"><div class="sk sk-tile"></div><div class="sk sk-tile"></div></div>
+            </div>
+          }
+          <span class="sr-only" role="status">Chargement des moniteurs…</span>
+        </div>
+      }
+      @case ('error') {
+        <div class="card state-box" role="alert">
+          <p>{{ genericError }}</p>
+          <button type="button" class="btn btn-primary" (click)="store.reload()">Réessayer</button>
+        </div>
+      }
+      @default {
+        @if (store.monitors().length === 0) {
+          <div class="card state-box">
+            <p><strong>Aucun moniteur pour le moment.</strong></p>
+            <p class="muted">Les moniteurs apparaîtront ici dès leur première mesure.</p>
+          </div>
+        } @else {
+          <div class="grid">
+            @for (m of visible(); track m.deviceId) {
+              <app-monitor-card [monitor]="m" />
+            } @empty {
+              <p class="muted">Aucun moniteur dans cette catégorie.</p>
+            }
+          </div>
+        }
+      }
+    }
+  </section>
+
+  <aside class="side" aria-label="Alarmes">
+    <app-active-alarms (acknowledge)="acknowledging.set($event)" />
+  </aside>
+</div>
+
+<app-acknowledge-dialog [alarm]="acknowledging()" (closed)="acknowledging.set(null)" />

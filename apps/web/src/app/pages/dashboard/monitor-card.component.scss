@@ -1,0 +1,106 @@
+.monitor {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-width: 1px;
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 0;
+}
+.band-title {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.band-detail {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.band-aside {
+  margin-left: auto;
+  padding-left: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 14px;
+}
+.identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.patient {
+  font-size: 17px;
+  font-weight: 700;
+}
+.device {
+  font-size: 13px;
+}
+.vitals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+// States: border + band color + icon + words. Never color alone.
+[data-status='critical'] {
+  border: 2px solid var(--color-alarm);
+  animation: critical-pulse 1.2s ease-in-out infinite;
+  .band {
+    background: var(--color-alarm);
+    color: #fff;
+  }
+}
+.acknowledged {
+  animation: none;
+}
+[data-status='technical'] {
+  border: 2px solid var(--color-technical);
+  .band {
+    background: var(--color-technical-soft);
+    color: #8a3e06;
+    border-bottom: 1px solid #f5d9a8;
+  }
+}
+[data-status='stale'] {
+  border: 2px dashed var(--color-technical);
+  .band {
+    background: var(--color-technical-soft);
+    color: #8a3e06;
+    border-bottom: 1px solid #f5d9a8;
+  }
+}
+[data-status='stopped'],
+[data-status='no-data'] {
+  background: #fafbfc;
+  .band {
+    background: var(--color-stopped-soft);
+    color: #3e4a5c;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+[data-status='stable'] .band {
+  background: var(--color-stable-soft);
+  color: #145c3b;
+  border-bottom: 1px solid #cbe7d8;
+}

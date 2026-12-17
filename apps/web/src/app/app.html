@@ -1,6 +1,53 @@
+<a class="skip-link" href="#main">Aller au contenu</a>
 <header class="topbar">
-  <h1>Surveillance des patients</h1>
+  <a class="brand" routerLink="/" aria-label="VitaLink, vue d'ensemble">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <rect width="28" height="28" rx="8" fill="#0B5ED7" />
+      <path d="M5 15h4l2-5 3 9 2.5-6 1.5 2H23" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <span>
+      <span class="brand-name">VitaLink</span>
+      <span class="brand-sub">Surveillance des patients</span>
+    </span>
+  </a>
+  <nav aria-label="Navigation principale">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+      Vue d'ensemble
+      @if (alarmCount() > 0) {
+        <span class="badge num" [attr.aria-label]="alarmCount() + ' alarmes actives'">{{ alarmCount() }}</span>
+      }
+    </a>
+  </nav>
+  <span class="spacer"></span>
+  <app-connection-status />
+  <app-sound-control />
 </header>
-<main class="content">
+
+@switch (link()) {
+  @case ('lost') {
+    <div class="banner banner-lost" role="alert">
+      <app-icon name="link-off" [size]="18" />
+      <span><strong>Connexion au serveur perdue.</strong> Les valeurs affichées ne sont plus à jour. Reconnexion automatique en cours…</span>
+    </div>
+  }
+  @case ('broker-down') {
+    <div class="banner banner-broker" role="alert">
+      <app-icon name="alert" [size]="18" />
+      <span><strong>Les moniteurs ne sont plus joignables.</strong> Aucune nouvelle mesure n'arrive au serveur. Les données reçues sont conservées.</span>
+    </div>
+  }
+}
+
+<main id="main" class="content" tabindex="-1">
   <router-outlet />
 </main>
+
+@if (errors.visible()) {
+  <div class="toast" role="alert">
+    <app-icon name="info" [size]="18" />
+    <span>{{ genericError }}</span>
+    <button type="button" class="toast-close" (click)="errors.dismiss()" aria-label="Fermer le message">
+      <app-icon name="close" />
+    </button>
+  </div>
+}
