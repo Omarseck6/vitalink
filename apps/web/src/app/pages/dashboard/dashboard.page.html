@@ -53,7 +53,7 @@
         } @else {
           <div class="grid">
             @for (m of visible(); track m.deviceId) {
-              <app-monitor-card [monitor]="m" />
+              <app-monitor-card [monitor]="m" (openSettings)="settingsFor.set($event)" />
             } @empty {
               <p class="muted">Aucun moniteur dans cette catégorie.</p>
             }
@@ -69,3 +69,4 @@
 </div>
 
 <app-acknowledge-dialog [alarm]="acknowledging()" (closed)="acknowledging.set(null)" />
+<app-settings-drawer [deviceId]="settingsFor()" (closed)="settingsFor.set(null)" />

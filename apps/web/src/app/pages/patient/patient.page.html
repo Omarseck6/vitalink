@@ -1,0 +1,232 @@
+<a routerLink="/" class="back"><app-icon name="back" [size]="14" /> Vue d'ensemble</a>
+
+@if (monitor(); as m) {
+  @let status = statusText[m.status];
+  <!-- Identity and status -->
+  <section class="card identity" [attr.data-status]="m.status" aria-labelledby="patient-title">
+    <div class="who">
+      <div class="title-row">
+        <h1 id="patient-title">{{ m.config.patientId }}</h1>
+        <span class="badge" [attr.data-status]="m.status"><app-icon [name]="status.icon" [size]="13" /> {{ status.label }}</span>
+      </div>
+      <p class="muted">Moniteur {{ m.deviceId }} · scénario {{ scenario(m.config.scenario) }}</p>
+    </div>
+    <dl class="facts">
+      <div>
+        <dt class="lbl">Paramètres transmis</dt>
+        <dd>{{ m.config.sending ? paramsText(m.config.parameters) : 'aucun (envoi arrêté)' }}</dd>
+      </div>
+      <div>
+        <dt class="lbl">Séquence</dt>
+        <dd class="num">
+          {{ m.latest?.sequence ?? '--' }}
+          @if (missingTotal() !== null) {
+            <span [class.warn]="missingTotal()! > 0">· {{ missingTotal() }} manquante{{ missingTotal()! > 1 ? 's' : '' }} (1 h)</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt class="lbl">Dernière mesure</dt>
+        <dd class="num">
+          {{ lastSeenText() }}
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- State banners: alarms first -->
+  @for (a of activeAlarms(); track a.alertId) {
+    <section class="alarm-banner" [attr.data-type]="a.type" [class.acknowledged]="!!a.acknowledgement" role="alert">
+      <app-icon [name]="a.type === 'threshold' ? 'alert' : 'probe-off'" [size]="26" />
+      <div class="alarm-text">
+        <p class="alarm-title">
+          {{ a.type === 'threshold' ? 'Alarme critique' : 'Alarme technique' }} · {{ alarmCondition(a) }}
+        </p>
+        <p class="num">
+          Débutée à {{ formatTime(a.raisedAt) }} · active depuis {{ since(a.raisedAt) }}
+          @if (a.acknowledgement; as ack) {
+            · acquittée par {{ ack.by }} à {{ formatTime(ack.at, false) }} ({{ ack.reason }})
+          } @else {
+            · non acquittée
+          }
+        </p>
+      </div>
+      @if (!a.acknowledgement) {
+        <button type="button" class="btn" [class.btn-danger]="a.type === 'threshold'" [class.btn-secondary]="a.type !== 'threshold'" (click)="acknowledging.set(a)">
+          Acquitter l'alarme…
+        </button>
+      }
+    </section>
+  }
+  @if (m.status === 'stopped') {
+    <section class="state-banner" role="status">
+      <app-icon name="pause" [size]="20" />
+      <p><strong>Envoi arrêté.</strong> Ce moniteur ne transmet plus de mesures ni d'alarmes. Vous pouvez le relancer dans les réglages.</p>
+    </section>
+  } @else if (m.status === 'stale') {
+    <section class="state-banner warn" role="status">
+      <app-icon name="signal-off" [size]="20" />
+      <p><strong>Aucune mesure reçue depuis {{ lastSeenAgo() !== null ? formatDuration(lastSeenAgo()!) : 'un moment' }}.</strong> Vérifiez le moniteur ; les valeurs affichées ne sont plus à jour.</p>
+    </section>
+  } @else if (m.status === 'no-data') {
+    <section class="state-banner" role="status">
+      <app-icon name="info" [size]="20" />
+      <p><strong>Aucune donnée reçue pour l'instant.</strong> Les courbes s'afficheront dès la première mesure.</p>
+    </section>
+  }
+
+  <!-- View controls -->
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Période affichée">
+      @for (p of periods; track p.id) {
+        <button type="button" class="seg" [attr.aria-pressed]="period().id === p.id" (click)="selectPeriod(p)">{{ p.label }}</button>
+      }
+    </div>
+    <button type="button" class="live-toggle" [attr.aria-pressed]="following()" (click)="toggleLive()">
+      @if (following()) {
+        <span class="live-dot" aria-hidden="true"></span> En direct <span class="sr-only">(activer pour figer les courbes)</span>
+      } @else {
+        <app-icon name="play" [size]="12" /> Reprendre le direct
+      }
+    </button>
+    <label class="check"><input type="checkbox" [checked]="showZones()" (change)="showZones.set($any($event.target).checked)" /> Zones de seuil</label>
+    <label class="check"><input type="checkbox" [checked]="showMarkers()" (change)="showMarkers.set($any($event.target).checked)" /> Marqueurs d'alarme</label>
+    <span class="range num" aria-live="off">
+      @if (!following()) {
+        <span class="paused">Figé</span>
+      }
+      {{ rangeLabel() }}
+    </span>
+  </div>
+
+  <div class="layout">
+    <div class="main">
+      @for (p of parameters; track p) {
+        @let s = stats()[p];
+        <section class="card chart-card" [attr.aria-labelledby]="'chart-' + p">
+          <header class="chart-head">
+            <div>
+              <h2 class="lbl" [id]="'chart-' + p">{{ labels[p] }}</h2>
+              <p class="current num">
+                @if (m.config.sending && m.config.parameters[p] && m.latest?.[p] !== null && m.latest?.[p] !== undefined && m.status !== 'stale') {
+                  {{ value(p, m.latest?.[p]) }}<span class="unit">{{ units[p] }}</span>
+                } @else {
+                  --<span class="unit">{{ units[p] }}</span>
+                }
+              </p>
+            </div>
+            @if (s) {
+              <dl class="stats num">
+                <div><dt class="lbl">Min</dt><dd>{{ value(p, s.min) }} {{ units[p] }}</dd></div>
+                <div><dt class="lbl">Moy.</dt><dd>{{ value(p, s.avg) }} {{ units[p] }}</dd></div>
+                <div><dt class="lbl">Max</dt><dd>{{ value(p, s.max) }} {{ units[p] }}</dd></div>
+                <div><dt class="lbl">Hors seuils</dt><dd [class.warn]="s.outside > 0">{{ percent(s.outside) }} du temps</dd></div>
+              </dl>
+            }
+          </header>
+          <div class="chart-wrap" [class.loading]="windowState() === 'loading'">
+            <app-vital-chart
+              [parameter]="p"
+              [points]="points()[p]"
+              [from]="from()"
+              [to]="to()"
+              [thresholds]="m.config.thresholds"
+              [preview]="preview()"
+              [alarms]="spans()[p]"
+              [showZones]="showZones()"
+              [showMarkers]="showMarkers()"
+              [gapMs]="gapMs()"
+              [height]="p === 'spo2' ? 230 : 190"
+              [cursor]="cursor()"
+              (cursorChange)="cursor.set($event)"
+            />
+            @if (points()[p].length === 0) {
+              <p class="chart-empty">
+                @if (windowState() === 'loading') {
+                  Chargement des mesures…
+                } @else if (windowState() === 'error') {
+                  Un incident est survenu, réessayez plus tard ou contactez le support.
+                } @else if (!m.config.parameters[p]) {
+                  {{ labels[p] }} n'est pas transmise par ce moniteur.
+                } @else {
+                  Aucune mesure sur cette période.
+                }
+              </p>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="card" aria-labelledby="timeline-title">
+        <header class="section-head">
+          <h2 id="timeline-title">Frise des alarmes</h2>
+          <ul class="legend" aria-label="Légende">
+            <li><span class="swatch critical" aria-hidden="true"></span> Critique</li>
+            <li><span class="swatch technical" aria-hidden="true"></span> Technique</li>
+            <li><span aria-hidden="true">▲</span> Acquittée</li>
+          </ul>
+        </header>
+        <app-alarm-timeline [alarms]="alarms()" [from]="from()" [to]="to()" [cursor]="cursor()" />
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card" aria-labelledby="settings-title">
+        <header class="section-head">
+          <h2 id="settings-title">Réglages du moniteur</h2>
+          <span class="hint-pill">Aperçu sur les courbes</span>
+        </header>
+        <app-monitor-settings [monitor]="m" (previewChange)="preview.set($event)" />
+        @if (previewImpact().length > 0) {
+          <div class="impact" aria-live="polite">
+            <p class="lbl">Sur la période affichée ({{ period().label }})</p>
+            @for (line of previewImpact(); track line) {
+              <p>{{ line }}</p>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="journal-title">
+        <header class="section-head">
+          <h2 id="journal-title">Journal des événements</h2>
+        </header>
+        @if (journal().length === 0) {
+          <p class="muted empty">Aucun événement enregistré pour ce moniteur.</p>
+        } @else {
+          <ol class="journal">
+            @for (e of visibleJournal(); track e.id) {
+              <li [attr.data-tone]="e.tone">
+                <time class="num" [attr.datetime]="iso(e.t)">{{ formatTime(e.t) }}</time>
+                <div>
+                  <p class="entry">{{ e.text }}</p>
+                  @if (e.detail) {
+                    <p class="detail">{{ e.detail }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+          @if (journal().length > visibleJournal().length) {
+            <button type="button" class="btn btn-quiet more" (click)="journalSize.set(journalSize() + 25)">Afficher plus</button>
+          }
+        }
+      </section>
+    </aside>
+  </div>
+
+  <app-acknowledge-dialog [alarm]="acknowledging()" (closed)="acknowledgeClosed()" />
+} @else if (loadState() === 'loading') {
+  <div class="card skeleton" aria-busy="true"><p class="muted">Chargement du patient…</p></div>
+} @else if (loadState() === 'error') {
+  <div class="card state-card" role="alert">
+    <p>Un incident est survenu, réessayez plus tard ou contactez le support.</p>
+    <button type="button" class="btn btn-primary" (click)="retry()">Réessayer</button>
+  </div>
+} @else {
+  <div class="card state-card">
+    <h1>Moniteur introuvable</h1>
+    <p class="muted">Le moniteur {{ deviceId() }} n'existe pas ou n'est plus suivi.</p>
+    <a routerLink="/" class="btn btn-primary">Retour à la vue d'ensemble</a>
+  </div>
+}

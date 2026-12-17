@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq, or, sql } from 'drizzle-orm';
+import { asc, desc, eq, or, sql } from 'drizzle-orm';
 import type { Command, Threshold } from '@starter/contracts';
 import { DATABASE, type Database } from '../../database/database.js';
 import { commands, monitors, rejectedMessages, type CommandRow, type MonitorRow } from '../../database/schema.js';
@@ -82,6 +82,16 @@ export class MonitorsRepository {
   async recordCommand(deviceId: string, payload: Command, status: 'sent' | 'failed'): Promise<CommandRow> {
     const [row] = await this.db.insert(commands).values({ deviceId, payload, status }).returning();
     return row;
+  }
+
+  /** Latest commands sent to a monitor, newest first (event journal). */
+  async listCommands(deviceId: string, limit: number): Promise<CommandRow[]> {
+    return this.db
+      .select()
+      .from(commands)
+      .where(eq(commands.deviceId, deviceId))
+      .orderBy(desc(commands.createdAt), desc(commands.id))
+      .limit(limit);
   }
 
   async recordRejected(topic: string, payload: string, reason: string): Promise<void> {

@@ -5,6 +5,7 @@ import type {
   AcknowledgeRequest,
   Alarm,
   Command,
+  CommandLog,
   Gaps,
   Health,
   MeasurementPage,
@@ -53,6 +54,10 @@ export class ApiService {
 
   gaps(deviceId: string, query: { from: string; to: string }): Observable<Gaps> {
     return this.http.get<Gaps>(`/api/monitors/${encodeURIComponent(deviceId)}/gaps`, { params: params(query) });
+  }
+
+  commands(deviceId: string): Observable<CommandLog[]> {
+    return this.http.get<CommandLog[]>(`/api/monitors/${encodeURIComponent(deviceId)}/commands`);
   }
 
   alarms(query: { status?: 'active' | 'cleared' | 'all'; deviceId?: string; limit?: number; cursor?: string }) {

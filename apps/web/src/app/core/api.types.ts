@@ -1,4 +1,4 @@
-import type { Command, Parameter, Threshold } from '@starter/contracts';
+import type { Command, Operator, Parameter, Threshold } from '@starter/contracts';
 
 /** JSON shapes of the VitaLink API (apps/api/src/monitoring/api/views.ts). Dates are ISO 8601. */
 
@@ -105,10 +105,17 @@ export interface Health {
   broker: BrokerStatus;
 }
 
+export interface CommandLog {
+  id: number;
+  command: Command;
+  status: 'sent' | 'failed';
+  createdAt: string;
+}
+
 export interface AcknowledgeRequest {
   acknowledgedBy: string;
   reason: string;
   comment?: string;
 }
 
-export type { Command, Parameter, Threshold };
+export type { Command, Operator, Parameter, Threshold };

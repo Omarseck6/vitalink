@@ -1,0 +1,91 @@
+<svg
+  [attr.width]="width()"
+  [attr.height]="height()"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+  role="img"
+  tabindex="0"
+  [attr.aria-label]="description()"
+  (pointermove)="onPointer($event)"
+  (pointerleave)="cursorChange.emit(null)"
+>
+  <defs>
+    <pattern [attr.id]="'hatch-' + parameter()" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="3" height="6" class="hatch" />
+    </pattern>
+    <clipPath [attr.id]="'plot-' + parameter()">
+      <rect [attr.x]="margin.left" [attr.y]="margin.top" [attr.width]="plotWidth()" [attr.height]="plotHeight()" />
+    </clipPath>
+  </defs>
+
+  <!-- grid and axes -->
+  @for (tick of yTicks(); track tick.label) {
+    <line class="grid" [attr.x1]="margin.left" [attr.x2]="margin.left + plotWidth()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+    <text class="axis" [attr.x]="margin.left - 8" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+  }
+  @for (tick of xTicks(); track tick.x) {
+    <text class="axis" [attr.x]="tick.x" [attr.y]="height() - 6" text-anchor="middle">{{ tick.label }}</text>
+  }
+
+  <g [attr.clip-path]="'url(#plot-' + parameter() + ')'">
+    <!-- threshold zones -->
+    @if (showZones()) {
+      @for (s of thresholdShapes(); track s.label) {
+        <rect class="zone" [attr.x]="margin.left" [attr.y]="s.zoneY" [attr.width]="plotWidth()" [attr.height]="s.zoneHeight" />
+      }
+    }
+
+    <!-- alarms -->
+    @if (showMarkers()) {
+      @for (a of alarmShapes(); track a.alertId) {
+        <rect
+          [class]="'alarm-band ' + a.type"
+          [attr.fill]="a.type === 'technical' ? 'url(#hatch-' + parameter() + ')' : null"
+          [attr.x]="a.x1"
+          [attr.y]="margin.top"
+          [attr.width]="a.width"
+          [attr.height]="plotHeight()"
+        />
+      }
+    }
+
+    <!-- data -->
+    <path class="band" [class.temperature]="parameter() === 'temperature'" [attr.d]="paths().band" />
+    <path class="line" [class.temperature]="parameter() === 'temperature'" [attr.d]="paths().line" />
+  </g>
+
+  <!-- threshold and preview lines, with their labels -->
+  @for (s of thresholdShapes(); track s.label) {
+    <line class="threshold" [attr.x1]="margin.left" [attr.x2]="margin.left + plotWidth()" [attr.y1]="s.y" [attr.y2]="s.y" />
+    <text class="threshold-label" [attr.x]="margin.left + 6" [attr.y]="s.labelY">{{ s.label }}</text>
+  }
+  @for (p of previewShapes(); track p.label) {
+    <line class="preview" [attr.x1]="margin.left" [attr.x2]="margin.left + plotWidth()" [attr.y1]="p.y" [attr.y2]="p.y" />
+    <text class="preview-label" [attr.x]="margin.left + plotWidth() - 6" [attr.y]="p.labelY" text-anchor="end">{{ p.label }}</text>
+  }
+
+  <!-- alarm start markers -->
+  @if (showMarkers()) {
+    @for (a of alarmShapes(); track a.alertId) {
+      @if (a.markerVisible) {
+        <line [class]="'alarm-start ' + a.type" [attr.x1]="a.x1" [attr.x2]="a.x1" [attr.y1]="margin.top" [attr.y2]="margin.top + plotHeight()" />
+        <path [class]="'marker ' + a.type" [attr.d]="'M' + (a.x1 - 6) + ' ' + (margin.top - 12) + 'h12l-6 10z'">
+          <title>{{ a.label }}</title>
+        </path>
+      }
+    }
+  }
+
+  <!-- cursor -->
+  @if (cursorView(); as c) {
+    <line class="cursor" [attr.x1]="c.x" [attr.x2]="c.x" [attr.y1]="margin.top" [attr.y2]="margin.top + plotHeight()" />
+    @if (c.dotY !== null) {
+      <circle class="dot" [class.temperature]="parameter() === 'temperature'" [attr.cx]="c.x" [attr.cy]="c.dotY" r="5" />
+    }
+    <g class="tooltip" [attr.transform]="'translate(' + c.boxX + ',' + (margin.top + 4) + ')'">
+      <rect [attr.width]="c.boxWidth" [attr.height]="c.boxHeight" rx="8" />
+      @for (line of c.lines; track $index) {
+        <text x="10" [attr.y]="20 + $index * 16" [class.alarm-text]="c.alarm && $index === c.lines.length - 1">{{ line }}</text>
+      }
+    </g>
+  }
+</svg>

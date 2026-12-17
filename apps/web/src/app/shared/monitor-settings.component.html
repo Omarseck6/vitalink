@@ -1,0 +1,102 @@
+@let m = monitor();
+<div class="settings">
+  <section class="block" aria-labelledby="sending-{{ m.deviceId }}">
+    <h3 id="sending-{{ m.deviceId }}">Envoi des mesures</h3>
+    @if (m.config.sending) {
+      <p class="state"><span class="dot on" aria-hidden="true"></span> Le moniteur envoie ses mesures.</p>
+      @if (confirmStop()) {
+        <div class="confirm" role="alertdialog" aria-labelledby="stop-q-{{ m.deviceId }}">
+          <p id="stop-q-{{ m.deviceId }}">
+            Arrêter l'envoi pour <strong>{{ m.config.patientId }}</strong> ? Plus aucune mesure ni alarme ne sera reçue.
+          </p>
+          <div class="row-actions">
+            <button type="button" class="btn btn-quiet" (click)="confirmStop.set(false)">Annuler</button>
+            <button type="button" class="btn btn-danger" [disabled]="busy() !== null" (click)="stop()">Arrêter l'envoi</button>
+          </div>
+        </div>
+      } @else {
+        <button type="button" class="btn btn-quiet" [disabled]="busy() !== null" (click)="confirmStop.set(true)">
+          <app-icon name="pause" [size]="14" /> Arrêter l'envoi…
+        </button>
+      }
+    } @else {
+      <p class="state"><span class="dot off" aria-hidden="true"></span> Envoi arrêté : aucune mesure n'est reçue.</p>
+      <button type="button" class="btn btn-primary" [disabled]="busy() !== null" (click)="start()">
+        <app-icon name="play" [size]="14" /> {{ busy() === 'sending' ? 'Démarrage…' : "Démarrer l'envoi" }}
+      </button>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="params-{{ m.deviceId }}">
+    <h3 id="params-{{ m.deviceId }}">Paramètres transmis</h3>
+    <div class="toggles">
+      @for (p of parameters; track p) {
+        @let other = p === 'spo2' ? 'temperature' : 'spo2';
+        <label class="toggle">
+          <input
+            type="checkbox"
+            [checked]="m.config.parameters[p]"
+            [disabled]="busy() !== null || (m.config.parameters[p] && !m.config.parameters[other])"
+            (change)="toggleParameter(p, $any($event.target).checked)"
+          />
+          {{ labels[p] }}
+        </label>
+      }
+    </div>
+    <p class="hint">Au moins un paramètre reste transmis. Pour tout arrêter, utilisez « Arrêter l'envoi ».</p>
+  </section>
+
+  <section class="block" aria-labelledby="thresholds-{{ m.deviceId }}">
+    <h3 id="thresholds-{{ m.deviceId }}">Seuils d'alarme</h3>
+    <div class="thresholds">
+      @for (row of rows(); track row.parameter + row.operator; let i = $index) {
+        <div class="threshold" [class.off]="!row.enabled">
+          <label class="threshold-name">
+            <input type="checkbox" [checked]="row.enabled" (change)="setEnabled(i, $any($event.target).checked)" />
+            {{ rowLabel(row) }} <span class="op">{{ row.operator === 'lt' ? '<' : '>' }}</span>
+          </label>
+          <div class="threshold-value">
+            <input
+              type="number"
+              inputmode="decimal"
+              [attr.aria-label]="'Seuil ' + rowLabel(row) + ' en ' + units[row.parameter]"
+              [attr.aria-invalid]="errors()[i] !== ''"
+              [attr.aria-describedby]="errors()[i] ? 'err-' + m.deviceId + '-' + i : null"
+              [min]="limits[row.parameter].min"
+              [max]="limits[row.parameter].max"
+              [step]="step(row)"
+              [value]="row.value"
+              [disabled]="!row.enabled"
+              (input)="setValue(i, $any($event.target).value)"
+            />
+            <span class="unit">{{ units[row.parameter] }}</span>
+          </div>
+          @if (errors()[i]) {
+            <span class="error" [id]="'err-' + m.deviceId + '-' + i">{{ errors()[i] }}</span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (dirty()) {
+      <div class="preview" aria-live="polite">
+        <p class="preview-title"><app-icon name="info" [size]="14" /> Aperçu avant application</p>
+        <ul>
+          @for (line of impact(); track line.text) {
+            <li [class.warn]="line.alarm">{{ line.text }}</li>
+          }
+          @for (line of removed(); track line) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    <div class="row-actions">
+      <button type="button" class="btn btn-quiet" [disabled]="!dirty() || busy() !== null" (click)="cancel()">Annuler</button>
+      <button type="button" class="btn btn-primary" [disabled]="!dirty() || !valid() || busy() !== null" (click)="applyThresholds()">
+        {{ busy() === 'thresholds' ? 'Application…' : 'Appliquer' }}
+      </button>
+    </div>
+  </section>
+</div>

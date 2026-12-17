@@ -6,6 +6,7 @@ import type { MonitorStatus } from '../../core/monitor-status';
 import { AcknowledgeDialogComponent } from '../../shared/acknowledge-dialog.component';
 import { ActiveAlarmsComponent } from './active-alarms.component';
 import { MonitorCardComponent } from './monitor-card.component';
+import { SettingsDrawerComponent } from './settings-drawer.component';
 
 type Filter = 'all' | 'critical' | 'technical' | 'stopped' | 'stable';
 
@@ -19,7 +20,7 @@ const FILTERS: { id: Filter; label: string; matches: (s: MonitorStatus) => boole
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [MonitorCardComponent, ActiveAlarmsComponent, AcknowledgeDialogComponent],
+  imports: [MonitorCardComponent, ActiveAlarmsComponent, AcknowledgeDialogComponent, SettingsDrawerComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +30,7 @@ export class DashboardPage {
   protected readonly genericError = GENERIC_ERROR_MESSAGE;
   protected readonly filter = signal<Filter>('all');
   protected readonly acknowledging = signal<Alarm | null>(null);
+  protected readonly settingsFor = signal<string | null>(null);
 
   protected readonly filters = computed(() => {
     const monitors = this.store.monitors();

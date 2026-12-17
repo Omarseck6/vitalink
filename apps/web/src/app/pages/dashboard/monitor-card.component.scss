@@ -51,6 +51,26 @@
 .device {
   font-size: 13px;
 }
+.actions {
+  display: flex;
+  gap: 6px;
+}
+.icon-only {
+  padding: 0 10px;
+}
+.footer-links {
+  display: flex;
+  gap: 12px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .vitals {
   display: grid;
   grid-template-columns: 1fr 1fr;

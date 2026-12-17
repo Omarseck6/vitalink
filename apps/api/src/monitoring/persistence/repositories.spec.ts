@@ -151,6 +151,16 @@ describe('repositories (real SQL on PGlite)', () => {
       expect(monitor?.thresholds).toHaveLength(2);
     });
 
+    it('lists the commands sent, newest first', async () => {
+      await repo.recordCommand('MON-001', { command: 'stop' }, 'sent');
+      await repo.recordCommand('MON-001', { command: 'start' }, 'failed');
+      const rows = await repo.listCommands('MON-001', 10);
+      expect(rows.map((r) => [r.payload.command, r.status])).toEqual([
+        ['start', 'failed'],
+        ['stop', 'sent'],
+      ]);
+    });
+
     it('keeps the known scenario when a message carries none', async () => {
       await repo.upsertSeen('MON-001', 'PAT-0001', null);
       expect((await repo.get('MON-001'))?.scenario).toBe('normal');

@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { parseCommand } from '../messages/command.js';
 import { MeasurementsRepository, type MeasurementCursor } from '../persistence/measurements.repository.js';
+import { MonitorsRepository } from '../persistence/monitors.repository.js';
 import { decodeCursor, encodeCursor, MeasurementsQuery, SeriesQuery, timeRange } from './dto.js';
 import { MonitorsService } from './monitors.service.js';
 import { toMeasurementView } from './views.js';
@@ -19,6 +20,7 @@ export class MonitorsController {
   constructor(
     private readonly service: MonitorsService,
     private readonly measurements: MeasurementsRepository,
+    private readonly monitors: MonitorsRepository,
   ) {}
 
   @Get()
@@ -78,6 +80,14 @@ export class MonitorsController {
       missingTotal: gaps.reduce((sum, g) => sum + g.missing, 0),
       gaps: gaps.map((g) => ({ ...g, lastBefore: g.lastBefore.toISOString(), firstAfter: g.firstAfter.toISOString() })),
     };
+  }
+
+  /** Latest commands sent to the monitor (who changed what, for the event journal). */
+  @Get(':deviceId/commands')
+  async commands(@Param('deviceId') deviceId: string) {
+    await this.service.get(deviceId);
+    const rows = await this.monitors.listCommands(deviceId, 50);
+    return rows.map((r) => ({ id: r.id, command: r.payload, status: r.status, createdAt: r.createdAt.toISOString() }));
   }
 
   /** Sends a command (start, stop, set-parameters, set-threshold, remove-threshold, set-scenario). */

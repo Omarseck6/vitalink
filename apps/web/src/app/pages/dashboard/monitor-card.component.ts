@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Clock } from '../../core/clock';
 import { useErrorNotifier } from '../../core/errors';
@@ -41,9 +41,14 @@ interface Band {
               <app-icon name="play" [size]="14" /> Démarrer l'envoi
             </button>
           } @else {
-            <a class="btn btn-quiet" [routerLink]="['/patients', m.deviceId]" [attr.aria-label]="'Ouvrir le détail de ' + m.config.patientId">
-              Ouvrir <app-icon name="chevron" [size]="14" />
-            </a>
+            <div class="actions">
+              <button type="button" class="btn btn-quiet icon-only" (click)="openSettings.emit(m.deviceId)" [attr.aria-label]="'Réglages de ' + m.config.patientId" title="Réglages">
+                <app-icon name="settings" [size]="16" />
+              </button>
+              <a class="btn btn-quiet" [routerLink]="['/patients', m.deviceId]" [attr.aria-label]="'Ouvrir le détail de ' + m.config.patientId">
+                Ouvrir <app-icon name="chevron" [size]="14" />
+              </a>
+            </div>
           }
         </div>
         <div class="vitals">
@@ -57,7 +62,10 @@ interface Band {
             Aucune mesure reçue
           }
           @if (m.status === 'stopped') {
-            <a [routerLink]="['/patients', m.deviceId]">Détail</a>
+            <span class="footer-links">
+              <button type="button" class="link" (click)="openSettings.emit(m.deviceId)">Réglages</button>
+              <a [routerLink]="['/patients', m.deviceId]">Détail</a>
+            </span>
           }
         </div>
       </div>
@@ -72,6 +80,7 @@ export class MonitorCardComponent {
   private readonly reportError = useErrorNotifier();
 
   readonly monitor = input.required<MonitorView>();
+  readonly openSettings = output<string>();
   protected readonly busy = signal(false);
 
   /** Every active alarm has been acknowledged: no more pulsing, someone is on it. */
