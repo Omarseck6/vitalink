@@ -8,6 +8,8 @@ describe('Health (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
+    // Never take over the running API's MQTT session (same client id).
+    process.env.MQTT_ENABLED = 'false';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
@@ -20,6 +22,6 @@ describe('Health (e2e)', () => {
 
   it('GET /api/health returns ok', async () => {
     const res = await request(app.getHttpServer()).get('/api/health').expect(200);
-    expect(res.body).toMatchObject({ status: "ok" });
+    expect(res.body).toMatchObject({ database: "up", broker: "disconnected" });
   });
 });

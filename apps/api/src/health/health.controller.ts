@@ -1,18 +1,37 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import { DATABASE, type Database } from '../database/database.js';
+import type { BrokerStatus } from '../monitoring/live/live-events.js';
+import { MqttService } from '../monitoring/mqtt/mqtt.service.js';
 
 export interface HealthStatus {
-  status: 'ok';
+  /** ok: every dependency is reachable; degraded: the API runs but one of them is not. */
+  status: 'ok' | 'degraded';
+  database: 'up' | 'down';
+  broker: BrokerStatus;
   uptimeSeconds: number;
   timestamp: string;
 }
 
 @Controller('health')
 export class HealthController {
-  // Reports that the process is up. It does not check any dependency yet.
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly mqtt: MqttService,
+  ) {}
+
+  /** Always 200 while the process is up (liveness); the body tells which dependency is down. */
   @Get()
-  check(): HealthStatus {
+  async check(): Promise<HealthStatus> {
+    const database = await this.db.execute(sql`select 1`).then(
+      () => 'up' as const,
+      () => 'down' as const,
+    );
+    const broker = this.mqtt.status;
     return {
-      status: 'ok',
+      status: database === 'up' && broker === 'connected' ? 'ok' : 'degraded',
+      database,
+      broker,
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };

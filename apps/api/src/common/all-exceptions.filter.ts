@@ -36,8 +36,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       `[${correlationId}] ${request.method} ${request.path} failed`,
       exception instanceof Error ? exception.stack : String(exception),
     );
-    response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+    // Keeps a deliberate 5xx status (e.g. 503 broker unavailable), never its details.
+    const status =
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+    response.status(status).json({
+      statusCode: status,
       message: 'An incident occurred. Please try again later or contact support.',
       correlationId,
     });
