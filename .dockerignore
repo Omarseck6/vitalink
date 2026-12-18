@@ -1,0 +1,11 @@
+# Build context of apps/api/Dockerfile and apps/web/Dockerfile (both use the repository root).
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+# A stale incremental-build file would make `nest build` skip emitting.
+**/*.tsbuildinfo
+.env
+.git
+.claude
+**/*.log

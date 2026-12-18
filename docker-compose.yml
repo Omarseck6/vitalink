@@ -1,7 +1,8 @@
-# Local environment: PostgreSQL + monitor simulator (MQTT broker included).
-# The API and the web app run on your machine: npm run dev
-#   docker compose up -d     start everything
-#   npm run check-env        check that everything answers
+# Everything in containers:      docker compose up --build      then open http://localhost:8000
+# Development (API + web on your machine, with live reload):
+#   docker compose up -d db simulator
+#   npm run dev                  then open http://localhost:4200
+#   npm run check-env            check that everything answers
 services:
   db:
     image: postgres:17-alpine
@@ -28,6 +29,41 @@ services:
       - "9001:9001" # MQTT over WebSocket
       - "8080:8080" # HTTP: /health, /monitors
     # The image has its own healthcheck on GET /health.
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-starter}
+      DB_PASSWORD: ${DB_PASSWORD:-starter}
+      DB_NAME: ${DB_NAME:-starter}
+      DATABASE_URL: postgresql://${DB_USER:-starter}:${DB_PASSWORD:-starter}@db:5432/${DB_NAME:-starter}
+      MQTT_URL: mqtt://simulator:1883
+      # Its own persistent session, so it never takes over the session of an API started with npm run dev.
+      MQTT_CLIENT_ID: vitalink-api-docker
+      MQTT_ENABLED: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      simulator:
+        condition: service_healthy
+    # Not published: the web container reaches it as http://api:3000.
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   db-data:

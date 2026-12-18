@@ -20,22 +20,40 @@ MQTT monitor simulator. Code and technical docs are in English; the user interfa
 
 ## Quick start
 
-Requirements: **Node.js 24+** (npm 11) and **Docker** with Docker Compose.
+### Everything in Docker (one command)
+
+Requirement: **Docker** with Docker Compose.
 
 ```bash
-cp .env.example .env     # default values work as is
-npm ci
-docker compose up -d     # PostgreSQL + monitor simulator (MQTT broker included)
-npm run dev              # API (port 3000) + web (port 4200), with live reload
+docker compose up --build
 ```
 
-Open http://localhost:4200. The database schema is created by the API at startup (Drizzle
-migrations), so there is no separate migration step.
+Open http://localhost:8000. Compose builds the API and the web app, and starts them after PostgreSQL
+and the simulator are healthy. nginx serves the console and proxies `/api`, including the live
+stream, to the API. The database schema is created by the API at startup (Drizzle migrations).
+Change the port with `WEB_PORT=9000 docker compose up --build`.
+
+### Development (live reload)
+
+Requirements: **Node.js 24+** (npm 11) and **Docker**.
+
+```bash
+cp .env.example .env               # default values work as is
+npm ci
+docker compose up -d db simulator  # only PostgreSQL + monitor simulator (MQTT broker included)
+npm run dev                        # API (port 3000) + web (port 4200), with live reload
+```
+
+Open http://localhost:4200.
+
+> The API in Docker uses its own MQTT session (`vitalink-api-docker`), so it can run next to an API
+> started with `npm run dev` without taking over its session. Both store into the same database,
+> and duplicates are ignored. Run only one of them for a clean setup.
 
 | Service | Address |
 | --- | --- |
-| Web app | http://localhost:4200 (proxies `/api` to the API) |
-| API | http://localhost:3000/api/health |
+| Web app | http://localhost:8000 in Docker, http://localhost:4200 in development (both proxy `/api` to the API) |
+| API | http://localhost:3000/api/health in development (in Docker: through the web app, http://localhost:8000/api/health) |
 | PostgreSQL | `localhost:5432` (starter / starter / starter) |
 | MQTT broker | `mqtt://localhost:1883` |
 | Simulator status | http://localhost:8080/monitors |
@@ -70,7 +88,7 @@ To try the alarms, change a monitor's scenario on the simulator (documented in
 | Patient detail: 1 min / 15 min / 1 h, live follow, hover cursor, alarm markers, threshold lines, threshold preview on the chart, alarm timeline, event journal, acknowledgement with a mandatory reason | `apps/web/src/app/pages/patient` |
 | Test proving a message received twice is stored once | `ingestion.service.spec.ts` ("stores a message received twice only once") |
 | Bonus: 60 s curve per monitor, acknowledgement by a caregiver, missing-message detection with `sequence` | dashboard sparklines, `POST /api/alarms/:id/acknowledgement`, `GET /api/monitors/:id/gaps` |
-| Bonus: `docker compose up` for everything | **not done**: the API and the web app run with `npm run dev` |
+| Bonus: `docker compose up` for everything | `docker-compose.yml`, `apps/api/Dockerfile`, `apps/web/Dockerfile`, `apps/web/nginx.conf` |
 
 ## Architecture
 
@@ -289,14 +307,12 @@ npm run test:e2e    # API with a real PostgreSQL, MQTT disabled
 
 ## Next steps
 
-1. `docker compose up` for everything: Dockerfiles for the API and the web app (nginx serving the
-   build and proxying `/api`), with health checks and startup order.
-2. Authentication and roles, so the person who acknowledges comes from the session rather than a
+1. Authentication and roles, so the person who acknowledges comes from the session rather than a
    typed name.
-3. A broker with persistence (e.g. Mosquitto `persistence true`), to close the last data loss case
+2. A broker with persistence (e.g. Mosquitto `persistence true`), to close the last data loss case
    (broker restart).
-4. Measurement retention: partition `measurements` by day, keep the raw data for N days, keep
+3. Measurement retention: partition `measurements` by day, keep the raw data for N days, keep
    aggregates longer.
-5. Browser end-to-end tests (Playwright) for the alarm flow: raised, sound, mute, acknowledged,
+4. Browser end-to-end tests (Playwright) for the alarm flow: raised, sound, mute, acknowledged,
    cleared.
-6. Alarm escalation when an alarm stays unacknowledged, and per-patient threshold presets.
+5. Alarm escalation when an alarm stays unacknowledged, and per-patient threshold presets.
